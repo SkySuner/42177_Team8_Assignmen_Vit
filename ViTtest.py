@@ -10,9 +10,6 @@ from tqdm import tqdm
 from sklearn.metrics import accuracy_score
 import timm
 
-# =========================
-# Dataset（复用你原来的）
-# =========================
 class SpinalDataset(torch.utils.data.Dataset):
     def __init__(self, img_root, label_file, subsets, transform=None):
         self.img_root = img_root
@@ -41,9 +38,6 @@ class SpinalDataset(torch.utils.data.Dataset):
         return img, label
 
 
-# =========================
-# ViT 回归模型（保持一致）
-# =========================
 class ViTRegressor(nn.Module):
     def __init__(self, backbone="vit_base_patch16_224", pretrained=False, num_outputs=3):
         super(ViTRegressor, self).__init__()
@@ -55,9 +49,6 @@ class ViTRegressor(nn.Module):
         return self.vit(x)
 
 
-# =========================
-# 分类规则函数
-# =========================
 def cobb_to_class(angles):
     """angles: Tensor [B,3]"""
     max_angle = torch.max(angles, dim=1)[0]
@@ -68,9 +59,6 @@ def cobb_to_class(angles):
     return classes
 
 
-# =========================
-# 主测试逻辑
-# =========================
 if __name__ == "__main__":
     data_root = "Spinal-AI2024"
     test_label_file = os.path.join(data_root, "Cobb_spinal-AI2024-test_gt.txt")
@@ -102,18 +90,19 @@ if __name__ == "__main__":
             imgs = imgs.to(device)
             outputs = model(imgs)  # [B,3]
             pred_classes = cobb_to_class(outputs.cpu())
-            true_classes = cobb_to_class(labels)  # labels是真实角度
+            true_classes = cobb_to_class(labels)  
 
             preds.extend(pred_classes.numpy())
             trues.extend(true_classes.numpy())
 
     acc = accuracy_score(trues, preds)
-    print(f"✅ 分类准确率 (Normal/Mild/Moderate/Severe): {acc * 100:.2f}%")
+    print(f"✅ Acc (Normal/Mild/Moderate/Severe): {acc * 100:.2f}%")
 
     # 统计各类别数量
     import numpy as np
     from collections import Counter
     pred_counts = Counter(preds)
     true_counts = Counter(trues)
-    print("预测类别分布:", pred_counts)
-    print("真实类别分布:", true_counts)
+    print("Prediction Distribution:", pred_counts)
+    print("Real Distribution:", true_counts)
+

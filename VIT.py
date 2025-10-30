@@ -7,28 +7,23 @@ import torch.nn as nn
 from torch.utils.data import Dataset, DataLoader
 import torchvision.transforms as transforms
 from tqdm import tqdm
-import timm  # ✅ 用于加载 ViT
-# =========================
-# 1️⃣ 自定义 Dataset（自动从多个文件夹查找图像）
-# =========================
+import timm  
+
 class SpinalDataset(Dataset):
     def __init__(self, img_root, label_file, subsets, transform=None):
         self.img_root = img_root
         self.subsets = subsets
         self.transform = transform
 
-        # 读取标注文件
         self.df = pd.read_csv(label_file, header=None)
         self.df.columns = ["filename", "angle1", "angle2", "angle3"]
 
-        # 建立 filename -> 文件路径 映射
         self.file_map = {}
         for sub in subsets:
             folder = os.path.join(img_root, sub)
             for fname in os.listdir(folder):
                 self.file_map[fname] = os.path.join(folder, fname)
 
-        # 保留存在于 file_map 中的样本
         self.df = self.df[self.df["filename"].isin(self.file_map.keys())].reset_index(drop=True)
 
     def __len__(self):
@@ -46,9 +41,6 @@ class SpinalDataset(Dataset):
         return img, label
 
 
-# =========================
-# 2️⃣ ViT 模型定义（回归3个角度）
-# =========================
 class ViTRegressor(nn.Module):
     def __init__(self, backbone="vit_base_patch16_224", pretrained=True, num_outputs=3):
         super(ViTRegressor, self).__init__()
@@ -60,9 +52,6 @@ class ViTRegressor(nn.Module):
         return self.vit(x)
 
 
-# =========================
-# 3️⃣ 主程序
-# =========================
 if __name__ == '__main__':
     data_root = "Spinal-AI2024"
     train_label_file = os.path.join(data_root, "Cobb_spinal-AI2024-train_gt.txt")
@@ -91,16 +80,13 @@ if __name__ == '__main__':
     train_loader = DataLoader(train_dataset, batch_size=64, shuffle=True, num_workers=4)
     test_loader = DataLoader(test_dataset, batch_size=64, shuffle=False, num_workers=4)
 
-    print(f"✅ 训练样本数: {len(train_dataset)}")
-    print(f"✅ 测试样本数: {len(test_dataset)}")
+    print(f"✅ train samples: {len(train_dataset)}")
+    print(f"✅ test samples: {len(test_dataset)}")
 
-    # =========================
-    # 4️⃣ 模型、优化器、损失函数
-    # =========================
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     model = ViTRegressor(backbone="vit_base_patch16_224", pretrained=True).to(device)
 
-    criterion = nn.MSELoss()  # 可以换成 MSELoss()，MAE 对异常更鲁棒
+    criterion = nn.MSELoss()  
     optimizer = torch.optim.AdamW(model.parameters(), lr=3e-5, weight_decay=1e-4)
 
     epochs = 30
@@ -124,9 +110,8 @@ if __name__ == '__main__':
 
         avg_loss = total_loss / len(train_loader)
         train_losses.append(avg_loss)
-        print(f"📦 Epoch [{epoch+1}/{epochs}] 平均训练损失: {avg_loss:.4f}")
+        print(f"📦 Epoch [{epoch+1}/{epochs}] Avg loss: {avg_loss:.4f}")
 
-        # 测试 MAE
         model.eval()
         mae = 0
         with torch.no_grad():
@@ -136,16 +121,17 @@ if __name__ == '__main__':
                 mae += torch.mean(torch.abs(outputs - labels)).item()
         mae /= len(test_loader)
         test_maes.append(mae)
-        print(f"📊 测试集 MAE: {mae:.4f}")
+        print(f"📊 testset MAE: {mae:.4f}")
 
 
     os.makedirs("checkpoints", exist_ok=True)
     torch.save(model.state_dict(), "checkpoints/vit_regressor.pth")
-    print("✅ 模型已保存到 checkpoints/vit_regressor.pth")
+    print("✅ model saved in checkpoints/vit_regressor.pth")
 
     pd.DataFrame({
         "epoch": list(range(1, epochs+1)),
         "train_loss": train_losses,
         "test_mae": test_maes
     }).to_csv("training_log_vit.csv", index=False, encoding="utf-8-sig")
-    print("📊 训练日志已保存到 training_log_vit.csv")
+    print("📊 log saved in training_log_vit.csv")
+
